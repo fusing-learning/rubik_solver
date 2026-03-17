@@ -1,0 +1,1397 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f7fb" />
+  <title>2x2 Cube Solver</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --panel: #ffffff;
+      --panel-2: #eef2ff;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #0f766e;
+      --accent-soft: #d1fae5;
+      --danger: #b91c1c;
+      --ok: #166534;
+      --line: #dbe3f0;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #0b1220;
+      --panel: #111a2f;
+      --panel-2: #0f2232;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #2dd4bf;
+      --accent-soft: #113f3a;
+      --danger: #fca5a5;
+      --ok: #86efac;
+      --line: #243247;
+      --shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) {
+        --bg: #0b1220;
+        --panel: #111a2f;
+        --panel-2: #0f2232;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --accent: #2dd4bf;
+        --accent-soft: #113f3a;
+        --danger: #fca5a5;
+        --ok: #86efac;
+        --line: #243247;
+        --shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 20% -20%, rgba(45, 212, 191, 0.12), transparent 60%),
+        radial-gradient(900px 500px at 100% 0%, rgba(56, 189, 248, 0.09), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .hero {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .hero-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .theme-btn {
+      white-space: nowrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.3rem, 1rem + 1.2vw, 1.9rem);
+      letter-spacing: 0.01em;
+    }
+
+    .sub {
+      margin-top: 8px;
+      color: var(--muted);
+      line-height: 1.4;
+      font-size: 0.95rem;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 920px) {
+      .layout {
+        grid-template-columns: 1.1fr 0.9fr;
+        align-items: start;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hero-head {
+        flex-direction: column;
+      }
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      letter-spacing: 0.02em;
+    }
+
+    .help {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.35;
+    }
+
+    .palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .color-btn {
+      border: 2px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+
+    .color-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .net {
+      display: grid;
+      gap: 10px;
+      justify-content: center;
+      grid-template-columns: repeat(4, minmax(60px, 88px));
+      grid-template-areas:
+        ". U . ."
+        "L F R B"
+        ". D . .";
+      margin-bottom: 14px;
+    }
+
+    .face {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel-2);
+      padding: 8px;
+    }
+
+    .face[data-face="U"] { grid-area: U; }
+    .face[data-face="R"] { grid-area: R; }
+    .face[data-face="F"] { grid-area: F; }
+    .face[data-face="D"] { grid-area: D; }
+    .face[data-face="L"] { grid-area: L; }
+    .face[data-face="B"] { grid-area: B; }
+
+    .face-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-align: center;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .cell {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid rgba(0, 0, 0, 0.2);
+      border-radius: 7px;
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    .cell:active {
+      transform: scale(0.96);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .select {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      min-width: 180px;
+    }
+
+    .status {
+      min-height: 22px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .status.ok {
+      color: var(--ok);
+    }
+
+    .status.err {
+      color: var(--danger);
+    }
+
+    .counts {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .count-chip {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel);
+    }
+
+    .out {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--panel-2);
+      min-height: 160px;
+    }
+
+    .moves {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .move-pill {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+      background: var(--panel);
+    }
+
+    .milestone {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      background: var(--panel);
+      margin-top: 8px;
+    }
+
+    .milestone h4 {
+      margin: 0;
+      font-size: 0.88rem;
+    }
+
+    .milestone p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.82rem;
+      line-height: 1.35;
+    }
+
+    .note {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .steps {
+      margin-top: 10px;
+      border-top: 1px dashed var(--line);
+      padding-top: 10px;
+    }
+
+    .step-line {
+      font-size: 0.84rem;
+      margin-top: 6px;
+      color: var(--text);
+    }
+
+    .tiny {
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="hero">
+      <div class="hero-head">
+        <div>
+          <h1>2x2 Cube Solver</h1>
+          <p class="sub">Manual color input, clean mobile-first UI, and two solve styles: <strong>Fastest</strong> and <strong>Learning milestones</strong>.</p>
+        </div>
+        <button class="btn theme-btn" id="btnTheme" type="button" aria-pressed="false">Switch to Dark</button>
+      </div>
+    </section>
+
+    <section class="layout">
+      <section class="panel">
+        <h2 class="section-title">1) Enter Cube Colors</h2>
+        <p class="help">Pick a color, then tap stickers. Keep orientation consistent while solving: <strong>U = top</strong>, <strong>F = front</strong>, <strong>R = right</strong>.</p>
+
+        <div class="palette" id="palette"></div>
+
+        <div class="net" id="cubeNet"></div>
+
+        <div class="counts" id="counts"></div>
+
+        <div class="status" id="status"></div>
+
+        <div class="row">
+          <button class="btn" id="btnSolved">Reset To Solved</button>
+          <button class="btn" id="btnClear">Clear</button>
+          <button class="btn" id="btnRandom">Random Scramble</button>
+        </div>
+
+        <div class="row">
+          <select id="mode" class="select" aria-label="Solve mode">
+            <option value="learning">Learning milestones</option>
+            <option value="fastest">Fastest (fewest moves)</option>
+          </select>
+          <button class="btn primary" id="btnSolve">Solve Cube</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="section-title">2) Solution</h2>
+        <div class="out" id="output">
+          Enter colors and tap <strong>Solve Cube</strong>.
+        </div>
+
+        <div class="note">
+          <strong>Notation guide:</strong> <code>R</code> = right face clockwise, <code>R'</code> = right face counterclockwise,
+          <code>R2</code> = right face 180 degrees.
+          <br />
+          <span class="tiny">Clockwise/counterclockwise is always from the point of view of that face.</span>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const FACE_ORDER = ["U", "R", "F", "D", "L", "B"];
+      const FACELET_POS = [1, 3, 7, 9]; // 2x2 cells map to 3x3 corner stickers.
+      const FACT = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
+
+      const COLORS = [
+        { id: "white", name: "White", hex: "#f5f5f5", text: "#111" },
+        { id: "yellow", name: "Yellow", hex: "#ffe34d", text: "#111" },
+        { id: "red", name: "Red", hex: "#c62828", text: "#fff" },
+        { id: "orange", name: "Orange", hex: "#ff7a00", text: "#111" },
+        { id: "green", name: "Green", hex: "#27ae60", text: "#fff" },
+        { id: "blue", name: "Blue", hex: "#2980b9", text: "#fff" }
+      ];
+      const THEME_STORAGE_KEY = "cube_theme";
+
+      const SOLVED_FACE_COLORS = {
+        U: "white",
+        D: "yellow",
+        F: "green",
+        B: "blue",
+        R: "red",
+        L: "orange"
+      };
+
+      const CORNER_FACELETS = [
+        ["U9", "R1", "F3"],
+        ["U7", "F1", "L3"],
+        ["U1", "L1", "B3"],
+        ["U3", "B1", "R3"],
+        ["D3", "F9", "R7"],
+        ["D1", "L9", "F7"],
+        ["D7", "B9", "L7"],
+        ["D9", "R9", "B7"]
+      ];
+
+      const CORNER_COLORS = [
+        ["U", "R", "F"],
+        ["U", "F", "L"],
+        ["U", "L", "B"],
+        ["U", "B", "R"],
+        ["D", "F", "R"],
+        ["D", "L", "F"],
+        ["D", "B", "L"],
+        ["D", "R", "B"]
+      ];
+
+      const MOVE_FACE_NAMES = ["U", "R", "F", "D", "L", "B"];
+      const MOVE_SUFFIX = ["", "2", "'"];
+
+      const CP_MOVE_Q = [
+        [3, 0, 1, 2, 4, 5, 6, 7],
+        [4, 1, 2, 0, 7, 5, 6, 3],
+        [1, 5, 2, 3, 0, 4, 6, 7],
+        [0, 1, 2, 3, 5, 6, 7, 4],
+        [0, 2, 6, 3, 4, 1, 5, 7],
+        [0, 1, 3, 7, 4, 5, 2, 6]
+      ];
+
+      const CO_MOVE_Q = [
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [2, 0, 0, 1, 1, 0, 0, 2],
+        [1, 2, 0, 0, 2, 1, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 2, 0, 0, 2, 1, 0],
+        [0, 0, 1, 2, 0, 0, 2, 1]
+      ];
+
+      const OPPOSITE_SUMS = new Set([3, 5, 7]);
+
+      const dom = {
+        palette: document.getElementById("palette"),
+        cubeNet: document.getElementById("cubeNet"),
+        counts: document.getElementById("counts"),
+        status: document.getElementById("status"),
+        output: document.getElementById("output"),
+        mode: document.getElementById("mode"),
+        btnTheme: document.getElementById("btnTheme"),
+        btnSolve: document.getElementById("btnSolve"),
+        btnSolved: document.getElementById("btnSolved"),
+        btnClear: document.getElementById("btnClear"),
+        btnRandom: document.getElementById("btnRandom")
+      };
+
+      const state = {
+        theme: "light",
+        selectedColor: "white",
+        stickers: makeSolvedStickers(),
+        solverReady: false,
+        cpMove: null,
+        coMove: null,
+        cpDist: null,
+        coDist: null,
+        cpBottomDist: null,
+        coBottomDist: null,
+        cpBottomMask: null,
+        cpTopMask: null,
+        coBottomZero: null,
+        coTopZero: null
+      };
+
+      function makeSolvedStickers() {
+        const out = {};
+        for (const f of FACE_ORDER) {
+          out[f] = [SOLVED_FACE_COLORS[f], SOLVED_FACE_COLORS[f], SOLVED_FACE_COLORS[f], SOLVED_FACE_COLORS[f]];
+        }
+        return out;
+      }
+
+      function makeClearStickers() {
+        const out = {};
+        for (const f of FACE_ORDER) {
+          out[f] = [null, null, null, null];
+        }
+        return out;
+      }
+
+      function deepCopyStickers(src) {
+        const out = {};
+        for (const f of FACE_ORDER) out[f] = src[f].slice();
+        return out;
+      }
+
+      function initUI() {
+        applyTheme(getPreferredTheme());
+        buildPalette();
+        buildNet();
+        bindEvents();
+        renderAll();
+      }
+
+      function getPreferredTheme() {
+        try {
+          const saved = localStorage.getItem(THEME_STORAGE_KEY);
+          if (saved === "light" || saved === "dark") return saved;
+        } catch (_) {}
+        return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+
+      function applyTheme(theme) {
+        state.theme = theme;
+        document.documentElement.dataset.theme = theme;
+        if (dom.btnTheme) {
+          const isDark = theme === "dark";
+          dom.btnTheme.textContent = isDark ? "Switch to Light" : "Switch to Dark";
+          dom.btnTheme.setAttribute("aria-pressed", isDark ? "true" : "false");
+        }
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", theme === "dark" ? "#0b1220" : "#f5f7fb");
+        }
+      }
+
+      function toggleTheme() {
+        const next = state.theme === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, next);
+        } catch (_) {}
+      }
+
+      function buildPalette() {
+        dom.palette.innerHTML = "";
+        COLORS.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.className = "color-btn" + (c.id === state.selectedColor ? " active" : "");
+          btn.type = "button";
+          btn.dataset.color = c.id;
+          btn.innerHTML = `<span class="dot" style="background:${c.hex}"></span>${c.name}`;
+          dom.palette.appendChild(btn);
+        });
+      }
+
+      function buildNet() {
+        dom.cubeNet.innerHTML = "";
+        FACE_ORDER.forEach((face) => {
+          const panel = document.createElement("div");
+          panel.className = "face";
+          panel.dataset.face = face;
+          panel.innerHTML = `
+            <div class="face-label">${face}</div>
+            <div class="grid2"></div>
+          `;
+          const grid = panel.querySelector(".grid2");
+          for (let i = 0; i < 4; i += 1) {
+            const cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = "cell";
+            cell.dataset.face = face;
+            cell.dataset.idx = String(i);
+            grid.appendChild(cell);
+          }
+          dom.cubeNet.appendChild(panel);
+        });
+      }
+
+      function bindEvents() {
+        dom.palette.addEventListener("click", (e) => {
+          const btn = e.target.closest("button[data-color]");
+          if (!btn) return;
+          state.selectedColor = btn.dataset.color;
+          buildPalette();
+        });
+
+        dom.cubeNet.addEventListener("click", (e) => {
+          const cell = e.target.closest("button.cell");
+          if (!cell) return;
+          const face = cell.dataset.face;
+          const idx = Number(cell.dataset.idx);
+          state.stickers[face][idx] = state.selectedColor;
+          renderAll();
+        });
+
+        dom.btnSolved.addEventListener("click", () => {
+          state.stickers = makeSolvedStickers();
+          renderAll();
+          setStatus("Reset to solved colors.", "ok");
+          dom.output.innerHTML = "Enter colors and tap <strong>Solve Cube</strong>.";
+        });
+
+        dom.btnClear.addEventListener("click", () => {
+          state.stickers = makeClearStickers();
+          renderAll();
+          setStatus("All stickers cleared.", "");
+          dom.output.innerHTML = "Enter colors and tap <strong>Solve Cube</strong>.";
+        });
+
+        dom.btnRandom.addEventListener("click", async () => {
+          await ensureSolverReady();
+          const scrambleLen = 10;
+          const scramble = randomMoves(scrambleLen);
+          const solved = cubieSolved();
+          const scramState = applyMovesToCubie(solved.cp, solved.co, scramble);
+          const faceMap = {
+            U: "white",
+            D: "yellow",
+            F: "green",
+            B: "blue",
+            R: "red",
+            L: "orange"
+          };
+          state.stickers = cubieToStickers(scramState.cp, scramState.co, faceMap);
+          renderAll();
+          setStatus(`Random scramble loaded (${scrambleLen} turns).`, "ok");
+          dom.output.innerHTML = "Random state ready. Tap <strong>Solve Cube</strong>.";
+        });
+
+        dom.btnTheme.addEventListener("click", toggleTheme);
+        dom.btnSolve.addEventListener("click", onSolve);
+      }
+
+      function renderAll() {
+        renderStickers();
+        renderCounts();
+      }
+
+      function renderStickers() {
+        const colorMap = Object.fromEntries(COLORS.map((c) => [c.id, c]));
+        dom.cubeNet.querySelectorAll(".cell").forEach((cell) => {
+          const face = cell.dataset.face;
+          const idx = Number(cell.dataset.idx);
+          const id = state.stickers[face][idx];
+          const color = id ? colorMap[id] : null;
+          cell.style.background = color ? color.hex : "transparent";
+          cell.style.outline = id === state.selectedColor ? "2px solid var(--accent)" : "none";
+        });
+      }
+
+      function renderCounts() {
+        const counts = countColors(state.stickers);
+        dom.counts.innerHTML = "";
+        COLORS.forEach((c) => {
+          const chip = document.createElement("div");
+          chip.className = "count-chip";
+          const val = counts[c.id] || 0;
+          const ok = val === 4;
+          chip.innerHTML = `<span><span class="dot" style="background:${c.hex}"></span> ${c.name}</span><strong style="color:${ok ? "var(--ok)" : "var(--danger)"}">${val}/4</strong>`;
+          dom.counts.appendChild(chip);
+        });
+      }
+
+      function countColors(stickers) {
+        const counts = {};
+        FACE_ORDER.forEach((f) => {
+          stickers[f].forEach((color) => {
+            if (!color) return;
+            counts[color] = (counts[color] || 0) + 1;
+          });
+        });
+        return counts;
+      }
+
+      function setStatus(text, kind = "") {
+        dom.status.textContent = text;
+        dom.status.className = `status ${kind}`.trim();
+      }
+
+      function validateCounts(stickers) {
+        const counts = countColors(stickers);
+        for (const c of COLORS) {
+          if ((counts[c.id] || 0) !== 4) {
+            return { ok: false, msg: `Each color must appear exactly 4 times. ${c.name} is ${(counts[c.id] || 0)}.` };
+          }
+        }
+        const total = FACE_ORDER.reduce((acc, f) => acc + stickers[f].filter(Boolean).length, 0);
+        if (total !== 24) {
+          return { ok: false, msg: "Please fill all 24 stickers before solving." };
+        }
+        return { ok: true };
+      }
+
+      async function onSolve() {
+        const countCheck = validateCounts(state.stickers);
+        if (!countCheck.ok) {
+          setStatus(countCheck.msg, "err");
+          dom.output.innerHTML = "Fix input colors, then solve again.";
+          return;
+        }
+
+        dom.btnSolve.disabled = true;
+        setStatus("Preparing solver...", "");
+        dom.output.innerHTML = "Working...";
+
+        try {
+          await ensureSolverReady();
+
+          const built = buildCubieFromStickerInput(state.stickers);
+          if (!built.ok) {
+            setStatus(built.msg, "err");
+            dom.output.textContent = "Cube state looks invalid or impossible. Recheck sticker input.";
+            return;
+          }
+
+          const mode = dom.mode.value;
+          const cpStart = permToIndex(built.cp);
+          const coStart = oriToIndex(built.co);
+
+          if (cpStart === 0 && coStart === 0) {
+            setStatus("Cube is already solved.", "ok");
+            dom.output.innerHTML = "Already solved. No moves needed.";
+            return;
+          }
+
+          if (mode === "fastest") {
+            setStatus("Searching optimal solution...", "");
+            await tick();
+            const moves = solveOptimal(cpStart, coStart);
+            if (!moves) {
+              throw new Error("No solution found.");
+            }
+            setStatus(`Solved in ${moves.length} moves (fastest mode).`, "ok");
+            renderFastest(moves);
+          } else {
+            setStatus("Building learning milestones...", "");
+            await tick();
+            const learning = solveLearning(cpStart, coStart);
+            if (!learning || learning.totalMoves.length === 0) {
+              throw new Error("No learning solution found.");
+            }
+            setStatus(`Solved in ${learning.totalMoves.length} moves (learning mode).`, "ok");
+            renderLearning(learning);
+          }
+        } catch (err) {
+          setStatus("Solve failed. Please retry or re-enter colors.", "err");
+          dom.output.textContent = err && err.message ? err.message : "Unknown error";
+        } finally {
+          dom.btnSolve.disabled = false;
+        }
+      }
+
+      function renderFastest(moves) {
+        const list = moves.map(moveToText);
+        const pills = moves.map((m) => `<span class="move-pill">${moveToNotation(m)}</span>`).join("");
+        const lines = list.map((txt, i) => `<div class="step-line">${i + 1}. ${txt}</div>`).join("");
+
+        dom.output.innerHTML = `
+          <div><strong>Fastest solution:</strong> ${moves.length} moves.</div>
+          <div class="moves">${pills}</div>
+          <div class="steps">${lines}</div>
+        `;
+      }
+
+      function renderLearning(data) {
+        const blocks = data.milestones
+          .map((m, idx) => {
+            const pills = m.moves.length
+              ? m.moves.map((mv) => `<span class="move-pill">${moveToNotation(mv)}</span>`).join("")
+              : "<span class='tiny'>No moves needed for this milestone.</span>";
+            return `
+              <div class="milestone">
+                <h4>Milestone ${idx + 1}: ${m.title}</h4>
+                <p>${m.desc}</p>
+                <div class="moves">${pills}</div>
+              </div>
+            `;
+          })
+          .join("");
+
+        const lines = data.totalMoves
+          .map((mv, i) => `<div class="step-line">${i + 1}. ${moveToText(mv)}</div>`)
+          .join("");
+
+        dom.output.innerHTML = `
+          <div><strong>Learning milestones:</strong> ${data.totalMoves.length} total moves.</div>
+          ${blocks}
+          <div class="steps">${lines}</div>
+        `;
+      }
+
+      function moveToNotation(move) {
+        const f = MOVE_FACE_NAMES[Math.floor(move / 3)];
+        const s = MOVE_SUFFIX[move % 3];
+        return `${f}${s}`;
+      }
+
+      function moveToText(move) {
+        const face = MOVE_FACE_NAMES[Math.floor(move / 3)];
+        const turn = move % 3;
+        const faceWords = {
+          U: "top",
+          D: "bottom",
+          F: "front",
+          B: "back",
+          R: "right",
+          L: "left"
+        };
+        if (turn === 0) return `${face} - turn the ${faceWords[face]} face clockwise.`;
+        if (turn === 1) return `${face}2 - turn the ${faceWords[face]} face 180 degrees.`;
+        return `${face}' - turn the ${faceWords[face]} face counterclockwise.`;
+      }
+
+      async function ensureSolverReady() {
+        if (state.solverReady) return;
+
+        setStatus("Initializing solver tables (first run only)...", "");
+        await tick();
+
+        state.coMove = buildOriMoveTable();
+        state.cpMove = buildPermMoveTable();
+
+        state.coDist = buildDistFromGoal(state.coMove, 2187, (idx) => idx === 0);
+        state.cpDist = buildDistFromGoal(state.cpMove, 40320, (idx) => idx === 0);
+
+        buildGoalMasks();
+        state.coBottomDist = buildDistFromGoal(state.coMove, 2187, (idx) => state.coBottomZero[idx] === 1);
+        state.cpBottomDist = buildDistFromGoal(state.cpMove, 40320, (idx) => state.cpBottomMask[idx] === 1);
+
+        state.solverReady = true;
+        setStatus("Solver ready.", "ok");
+      }
+
+      function tick() {
+        return new Promise((resolve) => setTimeout(resolve, 0));
+      }
+
+      function buildOriMoveTable() {
+        const tbl = new Uint16Array(2187 * 18);
+        const co = new Array(8);
+        for (let idx = 0; idx < 2187; idx += 1) {
+          indexToOri(idx, co);
+          for (let move = 0; move < 18; move += 1) {
+            const face = Math.floor(move / 3);
+            const pow = (move % 3) + 1;
+            let cur = co.slice();
+            for (let p = 0; p < pow; p += 1) {
+              cur = applyQuarterOri(cur, face);
+            }
+            tbl[idx * 18 + move] = oriToIndex(cur);
+          }
+        }
+        return tbl;
+      }
+
+      function buildPermMoveTable() {
+        const tbl = new Uint16Array(40320 * 18);
+        const cp = new Array(8);
+        for (let idx = 0; idx < 40320; idx += 1) {
+          indexToPerm(idx, cp);
+          for (let move = 0; move < 18; move += 1) {
+            const face = Math.floor(move / 3);
+            const pow = (move % 3) + 1;
+            let cur = cp.slice();
+            for (let p = 0; p < pow; p += 1) {
+              cur = applyQuarterPerm(cur, face);
+            }
+            tbl[idx * 18 + move] = permToIndex(cur);
+          }
+        }
+        return tbl;
+      }
+
+      function buildDistFromGoal(moveTbl, size, isGoal) {
+        const dist = new Uint8Array(size);
+        dist.fill(255);
+        const queue = new Uint32Array(size);
+        let head = 0;
+        let tail = 0;
+
+        for (let i = 0; i < size; i += 1) {
+          if (isGoal(i)) {
+            dist[i] = 0;
+            queue[tail] = i;
+            tail += 1;
+          }
+        }
+
+        while (head < tail) {
+          const cur = queue[head];
+          head += 1;
+          const nextDepth = dist[cur] + 1;
+          const base = cur * 18;
+          for (let m = 0; m < 18; m += 1) {
+            const nxt = moveTbl[base + m];
+            if (dist[nxt] === 255) {
+              dist[nxt] = nextDepth;
+              queue[tail] = nxt;
+              tail += 1;
+            }
+          }
+        }
+
+        return dist;
+      }
+
+      function buildGoalMasks() {
+        state.cpBottomMask = new Uint8Array(40320);
+        state.cpTopMask = new Uint8Array(40320);
+        state.coBottomZero = new Uint8Array(2187);
+        state.coTopZero = new Uint8Array(2187);
+
+        const cp = new Array(8);
+        const co = new Array(8);
+
+        for (let i = 0; i < 40320; i += 1) {
+          indexToPerm(i, cp);
+          let bottomOk = true;
+          let topOk = true;
+          for (let pos = 0; pos < 4; pos += 1) {
+            if (cp[pos] > 3) topOk = false;
+          }
+          for (let pos = 4; pos < 8; pos += 1) {
+            if (cp[pos] < 4) bottomOk = false;
+          }
+          state.cpBottomMask[i] = bottomOk ? 1 : 0;
+          state.cpTopMask[i] = topOk ? 1 : 0;
+        }
+
+        for (let i = 0; i < 2187; i += 1) {
+          indexToOri(i, co);
+          let bottomZero = true;
+          let topZero = true;
+          for (let pos = 0; pos < 4; pos += 1) {
+            if (co[pos] !== 0) topZero = false;
+          }
+          for (let pos = 4; pos < 8; pos += 1) {
+            if (co[pos] !== 0) bottomZero = false;
+          }
+          state.coBottomZero[i] = bottomZero ? 1 : 0;
+          state.coTopZero[i] = topZero ? 1 : 0;
+        }
+      }
+
+      function solveOptimal(cpStart, coStart) {
+        const path = [];
+        let bound = Math.max(state.cpDist[cpStart], state.coDist[coStart]);
+        if (bound === 255) bound = 0;
+
+        for (let depth = bound; depth <= 11; depth += 1) {
+          if (dfsOptimal(cpStart, coStart, depth, -1, path)) {
+            return path.slice();
+          }
+        }
+
+        return null;
+      }
+
+      function dfsOptimal(cpIdx, coIdx, depth, lastFace, path) {
+        const h = Math.max(state.cpDist[cpIdx], state.coDist[coIdx]);
+        if (h > depth) return false;
+        if (depth === 0) return cpIdx === 0 && coIdx === 0;
+
+        const baseCp = cpIdx * 18;
+        const baseCo = coIdx * 18;
+
+        for (let move = 0; move < 18; move += 1) {
+          const face = Math.floor(move / 3);
+          if (face === lastFace) continue;
+          if (lastFace !== -1 && OPPOSITE_SUMS.has(face + lastFace) && face < lastFace) continue;
+
+          const nextCp = state.cpMove[baseCp + move];
+          const nextCo = state.coMove[baseCo + move];
+
+          path.push(move);
+          if (dfsOptimal(nextCp, nextCo, depth - 1, face, path)) return true;
+          path.pop();
+        }
+
+        return false;
+      }
+
+      function solveLearning(cpStart, coStart) {
+        const milestones = [];
+        const allMoves = [];
+
+        let curCp = cpStart;
+        let curCo = coStart;
+
+        const phase1 = solvePhase(
+          curCp,
+          curCo,
+          isFirstLayerSolved,
+          9,
+          (cp, co) => Math.max(state.cpBottomDist[cp], state.coBottomDist[co])
+        );
+
+        if (!phase1) {
+          const fallback = solveOptimal(cpStart, coStart);
+          if (!fallback) return null;
+          const chunks = splitFallbackMilestones(fallback);
+          return { milestones: chunks, totalMoves: fallback };
+        }
+
+        milestones.push({
+          title: "Build first layer",
+          desc: "Get one full layer solved as your base.",
+          moves: phase1
+        });
+        allMoves.push(...phase1);
+        ({ cp: curCp, co: curCo } = applyMovesToCoord(curCp, curCo, phase1));
+
+        const phase2 = solvePhase(
+          curCp,
+          curCo,
+          isOllReady,
+          9,
+          (cp, co) => Math.max(state.cpBottomDist[cp], state.coDist[co])
+        );
+
+        if (phase2) {
+          milestones.push({
+            title: "Orient last layer",
+            desc: "Make all top-face stickers point to the top.",
+            moves: phase2
+          });
+          allMoves.push(...phase2);
+          ({ cp: curCp, co: curCo } = applyMovesToCoord(curCp, curCo, phase2));
+        }
+
+        const phase3 = solveOptimal(curCp, curCo);
+        if (!phase3) return null;
+
+        milestones.push({
+          title: "Finish permutation",
+          desc: "Move corners into final correct positions.",
+          moves: phase3
+        });
+        allMoves.push(...phase3);
+
+        return { milestones, totalMoves: allMoves };
+      }
+
+      function splitFallbackMilestones(moves) {
+        const n = moves.length;
+        const a = Math.max(1, Math.floor(n / 3));
+        const b = Math.max(a + 1, Math.floor((2 * n) / 3));
+        return [
+          {
+            title: "Setup and first progress",
+            desc: "Start organizing corners and create structure.",
+            moves: moves.slice(0, a)
+          },
+          {
+            title: "Middle milestone",
+            desc: "Continue pattern-building toward solved faces.",
+            moves: moves.slice(a, b)
+          },
+          {
+            title: "Final cleanup",
+            desc: "Complete remaining turns to solve the cube.",
+            moves: moves.slice(b)
+          }
+        ];
+      }
+
+      function solvePhase(cpStart, coStart, goalFn, maxDepth, heuristicFn) {
+        if (goalFn(cpStart, coStart)) return [];
+        for (let depth = heuristicFn(cpStart, coStart); depth <= maxDepth; depth += 1) {
+          const path = [];
+          const seen = new Map();
+          if (dfsPhase(cpStart, coStart, depth, -1, goalFn, heuristicFn, seen, path)) {
+            return path;
+          }
+        }
+        return null;
+      }
+
+      function dfsPhase(cpIdx, coIdx, depth, lastFace, goalFn, heuristicFn, seen, path) {
+        const h = heuristicFn(cpIdx, coIdx);
+        if (h > depth) return false;
+        if (goalFn(cpIdx, coIdx)) return true;
+        if (depth === 0) return false;
+
+        const key = cpIdx * 2187 + coIdx;
+        const prev = seen.get(key);
+        if (prev !== undefined && prev >= depth) return false;
+        seen.set(key, depth);
+
+        const baseCp = cpIdx * 18;
+        const baseCo = coIdx * 18;
+
+        for (let move = 0; move < 18; move += 1) {
+          const face = Math.floor(move / 3);
+          if (face === lastFace) continue;
+          if (lastFace !== -1 && OPPOSITE_SUMS.has(face + lastFace) && face < lastFace) continue;
+
+          const nextCp = state.cpMove[baseCp + move];
+          const nextCo = state.coMove[baseCo + move];
+          path.push(move);
+          if (dfsPhase(nextCp, nextCo, depth - 1, face, goalFn, heuristicFn, seen, path)) return true;
+          path.pop();
+        }
+
+        return false;
+      }
+
+      function isFirstLayerSolved(cpIdx, coIdx) {
+        return state.cpBottomMask[cpIdx] === 1 && state.coBottomZero[coIdx] === 1;
+      }
+
+      function isOllReady(cpIdx, coIdx) {
+        return state.cpBottomMask[cpIdx] === 1 && state.coDist[coIdx] === 0;
+      }
+
+      function randomMoves(len) {
+        const out = [];
+        let lastFace = -1;
+        for (let i = 0; i < len; i += 1) {
+          let face;
+          do {
+            face = Math.floor(Math.random() * 6);
+          } while (face === lastFace || (lastFace !== -1 && OPPOSITE_SUMS.has(face + lastFace) && Math.random() < 0.55));
+          lastFace = face;
+          const turn = Math.floor(Math.random() * 3);
+          out.push(face * 3 + turn);
+        }
+        return out;
+      }
+
+      function cubieSolved() {
+        return { cp: [0, 1, 2, 3, 4, 5, 6, 7], co: [0, 0, 0, 0, 0, 0, 0, 0] };
+      }
+
+      function applyMovesToCubie(cp, co, moves) {
+        let ccp = cp.slice();
+        let cco = co.slice();
+        for (const move of moves) {
+          const face = Math.floor(move / 3);
+          const pow = (move % 3) + 1;
+          for (let p = 0; p < pow; p += 1) {
+            const next = applyQuarterBoth(cco, ccp, face);
+            ccp = next.cp;
+            cco = next.co;
+          }
+        }
+        return { cp: ccp, co: cco };
+      }
+
+      function applyMovesToCoord(cpIdx, coIdx, moves) {
+        let c = cpIdx;
+        let o = coIdx;
+        for (const mv of moves) {
+          c = state.cpMove[c * 18 + mv];
+          o = state.coMove[o * 18 + mv];
+        }
+        return { cp: c, co: o };
+      }
+
+      function applyQuarterPerm(cp, face) {
+        const map = CP_MOVE_Q[face];
+        const next = new Array(8);
+        for (let i = 0; i < 8; i += 1) next[i] = cp[map[i]];
+        return next;
+      }
+
+      function applyQuarterOri(co, face) {
+        const map = CP_MOVE_Q[face];
+        const add = CO_MOVE_Q[face];
+        const next = new Array(8);
+        for (let i = 0; i < 8; i += 1) next[i] = (co[map[i]] + add[i]) % 3;
+        return next;
+      }
+
+      function applyQuarterBoth(co, cp, face) {
+        const map = CP_MOVE_Q[face];
+        const add = CO_MOVE_Q[face];
+        const nextCp = new Array(8);
+        const nextCo = new Array(8);
+        for (let i = 0; i < 8; i += 1) {
+          nextCp[i] = cp[map[i]];
+          nextCo[i] = (co[map[i]] + add[i]) % 3;
+        }
+        return { cp: nextCp, co: nextCo };
+      }
+
+      function oriToIndex(co) {
+        let idx = 0;
+        for (let i = 0; i < 7; i += 1) idx = idx * 3 + co[i];
+        return idx;
+      }
+
+      function indexToOri(idx, out) {
+        let sum = 0;
+        for (let i = 6; i >= 0; i -= 1) {
+          out[i] = idx % 3;
+          sum += out[i];
+          idx = Math.floor(idx / 3);
+        }
+        out[7] = (3 - (sum % 3)) % 3;
+      }
+
+      function permToIndex(cp) {
+        let idx = 0;
+        for (let i = 0; i < 8; i += 1) {
+          let smaller = 0;
+          for (let j = i + 1; j < 8; j += 1) {
+            if (cp[j] < cp[i]) smaller += 1;
+          }
+          idx += smaller * FACT[7 - i];
+        }
+        return idx;
+      }
+
+      function indexToPerm(idx, out) {
+        const items = [0, 1, 2, 3, 4, 5, 6, 7];
+        for (let i = 0; i < 8; i += 1) {
+          const f = FACT[7 - i];
+          const p = Math.floor(idx / f);
+          idx %= f;
+          out[i] = items.splice(p, 1)[0];
+        }
+      }
+
+      function buildCubieFromStickerInput(stickers) {
+        const colors = COLORS.map((c) => c.id);
+        const mappings = generateFaceColorMappings(colors);
+
+        for (const mappingArr of mappings) {
+          const faceToColor = {
+            U: mappingArr[0],
+            R: mappingArr[1],
+            F: mappingArr[2],
+            D: mappingArr[3],
+            L: mappingArr[4],
+            B: mappingArr[5]
+          };
+
+          const built = tryBuildCubie(stickers, faceToColor);
+          if (built.ok) return built;
+        }
+
+        return {
+          ok: false,
+          msg: "Input does not match a physically valid 2x2 cube state. Double-check orientation and sticker colors."
+        };
+      }
+
+      function tryBuildCubie(stickers, faceToColor) {
+        const facelets = {};
+        for (const face of FACE_ORDER) {
+          for (let i = 0; i < 4; i += 1) {
+            facelets[`${face}${FACELET_POS[i]}`] = stickers[face][i];
+          }
+        }
+
+        const cp = new Array(8);
+        const co = new Array(8);
+
+        for (let i = 0; i < 8; i += 1) {
+          let ori = -1;
+          for (let o = 0; o < 3; o += 1) {
+            const c = facelets[CORNER_FACELETS[i][o]];
+            if (c === faceToColor.U || c === faceToColor.D) {
+              ori = o;
+              break;
+            }
+          }
+          if (ori === -1) return { ok: false };
+
+          const c1 = facelets[CORNER_FACELETS[i][(ori + 1) % 3]];
+          const c2 = facelets[CORNER_FACELETS[i][(ori + 2) % 3]];
+
+          let cubie = -1;
+          for (let j = 0; j < 8; j += 1) {
+            const target1 = faceToColor[CORNER_COLORS[j][1]];
+            const target2 = faceToColor[CORNER_COLORS[j][2]];
+            if (c1 === target1 && c2 === target2) {
+              cubie = j;
+              break;
+            }
+          }
+
+          if (cubie === -1) return { ok: false };
+          cp[i] = cubie;
+          co[i] = ori % 3;
+        }
+
+        const seen = new Set(cp);
+        if (seen.size !== 8) return { ok: false };
+
+        const oriSum = co.reduce((a, b) => a + b, 0) % 3;
+        if (oriSum !== 0) return { ok: false };
+
+        return { ok: true, cp, co, faceToColor };
+      }
+
+      function generateFaceColorMappings(colors) {
+        const out = [];
+        const arr = colors.slice();
+
+        function swap(a, b) {
+          const t = arr[a];
+          arr[a] = arr[b];
+          arr[b] = t;
+        }
+
+        function heap(n) {
+          if (n === 1) {
+            out.push(arr.slice());
+            return;
+          }
+          for (let i = 0; i < n; i += 1) {
+            heap(n - 1);
+            if (n % 2 === 0) swap(i, n - 1);
+            else swap(0, n - 1);
+          }
+        }
+
+        heap(arr.length);
+        return out;
+      }
+
+      function cubieToStickers(cp, co, faceToColor) {
+        const facelets = {};
+        for (let pos = 0; pos < 8; pos += 1) {
+          const cubie = cp[pos];
+          const ori = co[pos];
+          for (let n = 0; n < 3; n += 1) {
+            const fKey = CORNER_FACELETS[pos][n];
+            const face = CORNER_COLORS[cubie][(n - ori + 3) % 3];
+            facelets[fKey] = faceToColor[face];
+          }
+        }
+
+        const out = {};
+        for (const face of FACE_ORDER) {
+          out[face] = FACELET_POS.map((p) => facelets[`${face}${p}`] || null);
+        }
+        return out;
+      }
+
+      initUI();
+    })();
+  </script>
+</body>
+</html>
